@@ -1,0 +1,35 @@
+# Local Neo4j for the production path.  The community image is multi-arch, so
+# this runs natively on Apple Silicon.
+#
+#   docker compose up -d        start
+#   docker compose logs -f neo4j
+#   docker compose down -v      stop and delete the data
+services:
+  neo4j:
+    image: neo4j:5.26-community
+    container_name: biograph-neo4j
+    ports:
+      - "7474:7474"   # browser at http://localhost:7474
+      - "7687:7687"   # bolt, used by the driver
+    environment:
+      NEO4J_AUTH: "neo4j/${BIOGRAPH_NEO4J_PASSWORD:-biograph-local-dev}"
+      NEO4J_server_memory_heap_initial__size: "1G"
+      NEO4J_server_memory_heap_max__size: "2G"
+      NEO4J_server_memory_pagecache__size: "1G"
+      NEO4J_db_tx__log_rotation_retention__policy: "100M size"
+    volumes:
+      - neo4j-data:/data
+      - neo4j-logs:/logs
+    healthcheck:
+      # cypher-shell ships inside the image, so no extra tooling is needed.
+      test: ["CMD-SHELL",
+             "cypher-shell -u neo4j -p $${NEO4J_AUTH#neo4j/} 'RETURN 1' || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 40s
+    restart: unless-stopped
+
+volumes:
+  neo4j-data:
+  neo4j-logs:

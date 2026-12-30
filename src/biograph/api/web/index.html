@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Biomedical GraphRAG</title>
+<style>
+  :root{
+    --bg:#0d1117; --panel:#161b22; --panel2:#1c2129; --line:#2a313a;
+    --text:#e6edf3; --muted:#8b98a5; --accent:#4493f8;
+    --good:#3fb950; --warn:#d29922; --bad:#f85149;
+    --compound:#4493f8; --gene:#3fb950; --pathway:#a371f7;
+    --disease:#f85149; --class:#d29922;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
+  header{border-bottom:1px solid var(--line);padding:16px 24px;display:flex;
+         justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+  h1{margin:0;font-size:18px;font-weight:600}
+  .sub{color:var(--muted);font-size:13px}
+  main{max-width:1100px;margin:0 auto;padding:22px}
+  form{display:flex;gap:10px;margin-bottom:12px}
+  input[type=text]{flex:1;padding:12px 14px;border-radius:8px;border:1px solid var(--line);
+       background:var(--panel);color:var(--text);font-size:15px}
+  input[type=text]:focus{outline:none;border-color:var(--accent)}
+  button{padding:12px 20px;border-radius:8px;border:0;background:var(--accent);
+         color:#fff;font-weight:600;cursor:pointer;font-size:15px}
+  button:disabled{opacity:.5;cursor:default}
+  .examples{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:20px}
+  .examples button{background:var(--panel);border:1px solid var(--line);color:var(--muted);
+         font-weight:400;font-size:13px;padding:7px 11px}
+  .examples button:hover{border-color:var(--accent);color:var(--text)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:10px;
+        padding:18px;margin-bottom:16px}
+  .answer{font-size:16px;line-height:1.7;white-space:pre-wrap}
+  .badges{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+  .badge{font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);
+         color:var(--muted)}
+  .badge.ok{color:var(--good);border-color:var(--good)}
+  .badge.warn{color:var(--warn);border-color:var(--warn)}
+  .badge.bad{color:var(--bad);border-color:var(--bad)}
+  .tabs{display:flex;gap:4px;margin-bottom:12px}
+  .tabs button{background:transparent;border:1px solid var(--line);color:var(--muted);
+       font-size:13px;font-weight:500;padding:7px 14px}
+  .tabs button.on{background:var(--panel2);color:var(--text);border-color:var(--accent)}
+  h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);
+     margin:0 0 10px}
+  /* graph */
+  .graphwrap{position:relative;background:var(--panel2);border-radius:8px;overflow:hidden}
+  svg{display:block;width:100%;height:460px;cursor:grab}
+  svg.dragging{cursor:grabbing}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px;font-size:12px;color:var(--muted)}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+  .hint{font-size:12px;color:var(--muted);margin-top:8px}
+  .tip{position:absolute;pointer-events:none;background:#000d;border:1px solid var(--line);
+       border-radius:6px;padding:6px 9px;font-size:12.5px;max-width:280px;display:none}
+  .nodelabel{font-size:10.5px;fill:var(--muted);pointer-events:none}
+  /* evidence */
+  .ev{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .ev:last-child{border-bottom:0}
+  .ref{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;
+       padding:2px 7px;border-radius:5px;height:fit-content;white-space:nowrap}
+  .ref.graph{background:rgba(163,113,247,.15);color:var(--pathway)}
+  .ref.literature{background:rgba(68,147,248,.15);color:var(--accent)}
+  .why{color:var(--muted);font-size:12.5px}
+  .ent{cursor:pointer;border-bottom:1px dotted currentColor}
+  .ent:hover{color:var(--accent)}
+  .arrow{color:var(--muted);font-size:12px}
+  a{color:var(--accent)}
+  .err{color:var(--bad)}
+  .spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);
+        border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;
+        vertical-align:-2px;margin-right:7px}
+  @keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Biomedical GraphRAG</h1>
+    <div class="sub">Cited answers from a knowledge graph and the literature.</div>
+  </div>
+  <div class="sub" id="status">connecting...</div>
+</header>
+
+<main>
+  <form id="form">
+    <input type="text" id="q" autocomplete="off"
+           placeholder="Which approved drugs target genes in the TCA Cycle pathway?">
+    <button type="submit" id="go">Ask</button>
+  </form>
+  <div class="examples" id="examples"></div>
+  <div id="out"></div>
+</main>
+
+<script>
+"use strict";
+
+const EXAMPLES = [
+  "Which approved drugs target genes in the TCA Cycle pathway?",
+  "What genes participate in the Apoptosis pathway?",
+  "Which drugs treat breast cancer?",
+  "Which pathways are affected by Acetylsalicylic acid?",
+  "Which genes are associated with asthma?",
+  "Which drugs treat Zyzzlebork syndrome?"
+];
+
+const KIND_COLOUR = {
+  Compound: "#4493f8", Gene: "#3fb950", Pathway: "#a371f7",
+  Disease: "#f85149", PharmacologicClass: "#d29922"
+};
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) =>
+  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+/* ---------------------------------------------------------------- examples */
+EXAMPLES.forEach((text) => {
+  const b = document.createElement("button");
+  b.textContent = text.length > 46 ? text.slice(0, 44) + "..." : text;
+  b.title = text;
+  b.onclick = () => ask(text);
+  $("examples").appendChild(b);
+});
+
+fetch("/api/health").then((r) => r.json()).then((h) => {
+  $("status").textContent =
+    `${h.store} store | ${h.nodes.toLocaleString()} nodes | ` +
+    `${h.edges.toLocaleString()} edges | ${h.documents.toLocaleString()} abstracts | ${h.generator}`;
+}).catch(() => { $("status").textContent = "service unavailable"; });
+
+/* ------------------------------------------------- question for an entity */
+function questionFor(node) {
+  switch (node.kind) {
+    case "Pathway": return `Which drugs target genes in the ${node.name} pathway?`;
+    case "Gene": return `Which pathways involve the gene ${node.name}?`;
+    case "Compound": return `Which pathways are affected by ${node.name}?`;
+    case "Disease": return `Which drugs treat ${node.name}?`;
+    default: return `Tell me about ${node.name}`;
+  }
+}
+
+/* ------------------------------------------------ build graph from answer */
+const MAX_PATHS = 40;   // keep the picture readable
+
+function buildGraph(answer) {
+  const anchors = new Set((answer.anchors || []).map((n) => n.id));
+  const nodes = new Map();
+  const links = [];
+  const seenLink = new Set();
+
+  const paths = (answer.evidence || [])
+    .filter((e) => e.kind === "graph" && e.nodes && e.nodes.length)
+    .slice(0, MAX_PATHS);
+
+  for (const item of paths) {
+    for (const n of item.nodes) {
+      if (!nodes.has(n.id)) {
+        nodes.set(n.id, { id: n.id, name: n.name, kind: n.kind,
+                          anchor: anchors.has(n.id), degree: 0 });
+      }
+    }
+    for (const edge of (item.edges || [])) {
+      const key = `${edge.source}|${edge.rel_type}|${edge.target}`;
+      if (seenLink.has(key)) continue;
+      if (!nodes.has(edge.source) || !nodes.has(edge.target)) continue;
+      seenLink.add(key);
+      links.push({ source: edge.source, target: edge.target, type: edge.rel_type });
+      nodes.get(edge.source).degree++;
+      nodes.get(edge.target).degree++;
+    }
+  }
+  return { nodes: [...nodes.values()], links, truncated: paths.length <
+           (answer.evidence || []).filter((e) => e.kind === "graph").length };
+}
+
+/* ------------------------------------------------- tiny force simulation
+   Deliberately dependency-free: a few hundred nodes do not need a library,
+   and the demo then works with no network at all.                         */
+function layout(graph, width, height) {
+  const { nodes, links } = graph;
+  const n = nodes.length;
+  if (!n) return;
+
+  const byId = new Map(nodes.map((d) => [d.id, d]));
+  // Start on a circle, anchors in the middle: converges faster than random.
+  nodes.forEach((d, i) => {
+    const angle = (2 * Math.PI * i) / n;
+    const radius = d.anchor ? 0 : Math.min(width, height) * 0.33;
+    d.x = width / 2 + radius * Math.cos(angle);
+    d.y = height / 2 + radius * Math.sin(angle);
+    d.vx = 0; d.vy = 0;
+  });
+
+  const REPULSION = 2600, SPRING = 0.012, REST = 90, DAMPING = 0.82, GRAVITY = 0.012;
+
+  function tick() {
+    for (let i = 0; i < n; i++) {
+      const a = nodes[i];
+      for (let j = i + 1; j < n; j++) {
+        const b = nodes[j];
+        let dx = b.x - a.x, dy = b.y - a.y;
+        let dist2 = dx * dx + dy * dy;
+        if (dist2 < 1) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; dist2 = 1; }
+        const dist = Math.sqrt(dist2);
+        const force = REPULSION / dist2;
+        const fx = (dx / dist) * force, fy = (dy / dist) * force;
+        a.vx -= fx; a.vy -= fy; b.vx += fx; b.vy += fy;
+      }
+    }
+    for (const link of links) {
+      const a = byId.get(link.source), b = byId.get(link.target);
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const dist = Math.sqrt(dx * dx + dy * dy) || 1;
+      const force = (dist - REST) * SPRING;
+      const fx = (dx / dist) * force, fy = (dy / dist) * force;
+      a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+    }
+    for (const d of nodes) {
+      if (d.fixed) { d.vx = 0; d.vy = 0; continue; }
+      d.vx += (width / 2 - d.x) * GRAVITY;
+      d.vy += (height / 2 - d.y) * GRAVITY;
+      d.vx *= DAMPING; d.vy *= DAMPING;
+      d.x += Math.max(-30, Math.min(30, d.vx));
+      d.y += Math.max(-30, Math.min(30, d.vy));
+      d.x = Math.max(28, Math.min(width - 28, d.x));
+      d.y = Math.max(20, Math.min(height - 20, d.y));
+    }
+  }
+  return tick;
+}
+
+function renderGraph(container, answer) {
+  const graph = buildGraph(answer);
+  if (!graph.nodes.length) {
+    container.innerHTML = `<div class="hint">No graph paths for this question.</div>`;
+    return;
+  }
+
+  const width = container.clientWidth || 900, height = 460;
+  const svgNS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(svgNS, "svg");
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const tip = document.createElement("div");
+  tip.className = "tip";
+  container.innerHTML = "";
+  container.appendChild(svg);
+  container.appendChild(tip);
+
+  const lineEls = graph.links.map((link) => {
+    const el = document.createElementNS(svgNS, "line");
+    el.setAttribute("stroke", "#39404a");
+    el.setAttribute("stroke-width", "1.3");
+    svg.appendChild(el);
+    el.__link = link;
+    return el;
+  });
+
+  const showLabels = graph.nodes.length <= 28;
+  const nodeEls = graph.nodes.map((node) => {
+    const group = document.createElementNS(svgNS, "g");
+    const circle = document.createElementNS(svgNS, "circle");
+    const radius = node.anchor ? 11 : 6 + Math.min(node.degree, 6);
+    circle.setAttribute("r", radius);
+    circle.setAttribute("fill", KIND_COLOUR[node.kind] || "#8b98a5");
+    circle.setAttribute("stroke", node.anchor ? "#fff" : "#0d1117");
+    circle.setAttribute("stroke-width", node.anchor ? "2.5" : "1.5");
+    circle.style.cursor = "pointer";
+    group.appendChild(circle);
+
+    let label = null;
+    if (showLabels || node.anchor) {
+      label = document.createElementNS(svgNS, "text");
+      label.setAttribute("class", "nodelabel");
+      label.setAttribute("text-anchor", "middle");
+      label.setAttribute("dy", -radius - 5);
+      label.textContent = node.name.length > 24 ? node.name.slice(0, 22) + "..." : node.name;
+      group.appendChild(label);
+    }
+    svg.appendChild(group);
+
+    group.addEventListener("mouseenter", (event) => {
+      tip.style.display = "block";
+      tip.innerHTML = `<b>${esc(node.name)}</b><br><span style="color:#8b98a5">${
+        esc(node.kind)}${node.anchor ? " &middot; starting point" : ""}</span>`;
+      moveTip(event);
+      lineEls.forEach((el) => {
+        const touches = el.__link.source === node.id || el.__link.target === node.id;
+        el.setAttribute("stroke", touches ? KIND_COLOUR[node.kind] || "#fff" : "#262c34");
+        el.setAttribute("stroke-width", touches ? "2.2" : "1");
+      });
+    });
+    group.addEventListener("mousemove", moveTip);
+    group.addEventListener("mouseleave", () => {
+      tip.style.display = "none";
+      lineEls.forEach((el) => {
+        el.setAttribute("stroke", "#39404a");
+        el.setAttribute("stroke-width", "1.3");
+      });
+    });
+    function moveTip(event) {
+      const box = container.getBoundingClientRect();
+      tip.style.left = Math.min(event.clientX - box.left + 12, box.width - 290) + "px";
+      tip.style.top = (event.clientY - box.top + 12) + "px";
+    }
+
+    // Drag to rearrange; a plain click asks about that entity.
+    let dragged = false;
+    group.addEventListener("mousedown", (event) => {
+      event.preventDefault();
+      dragged = false;
+      node.fixed = true;
+      svg.classList.add("dragging");
+      const box = svg.getBoundingClientRect();
+      const scale = width / box.width;
+      function onMove(moveEvent) {
+        dragged = true;
+        node.x = (moveEvent.clientX - box.left) * scale;
+        node.y = (moveEvent.clientY - box.top) * scale;
+        restart();
+      }
+      function onUp() {
+        node.fixed = false;
+        svg.classList.remove("dragging");
+        document.removeEventListener("mousemove", onMove);
+        document.removeEventListener("mouseup", onUp);
+        if (!dragged) ask(questionFor(node));
+      }
+      document.addEventListener("mousemove", onMove);
+      document.addEventListener("mouseup", onUp);
+    });
+
+    return { node, group, circle, label };
+  });
+
+  const tick = layout(graph, width, height);
+  const byId = new Map(graph.nodes.map((d) => [d.id, d]));
+  let frames = 0, running = true;
+
+  function draw() {
+    for (const el of lineEls) {
+      const a = byId.get(el.__link.source), b = byId.get(el.__link.target);
+      el.setAttribute("x1", a.x); el.setAttribute("y1", a.y);
+      el.setAttribute("x2", b.x); el.setAttribute("y2", b.y);
+    }
+    for (const { node, group } of nodeEls) {
+      group.setAttribute("transform", `translate(${node.x},${node.y})`);
+    }
+  }
+  function step() {
+    if (!running) return;
+    tick(); draw();
+    if (++frames < 320) requestAnimationFrame(step); else running = false;
+  }
+  function restart() { if (!running) { frames = 260; running = true; step(); } }
+  step();
+
+  const kinds = [...new Set(graph.nodes.map((d) => d.kind))];
+  const legend = document.createElement("div");
+  legend.className = "legend";
+  legend.innerHTML = kinds.map((k) =>
+    `<span><i style="background:${KIND_COLOUR[k] || "#8b98a5"}"></i>${esc(k)}</span>`).join("")
+    + `<span style="margin-left:auto">${graph.nodes.length} nodes &middot; ${
+        graph.links.length} edges</span>`;
+  container.parentElement.appendChild(legend);
+
+  const hint = document.createElement("div");
+  hint.className = "hint";
+  hint.textContent = "Click a node to ask about it. Drag to rearrange. Hover to highlight."
+    + (graph.truncated ? ` Showing the first ${MAX_PATHS} paths.` : "");
+  container.parentElement.appendChild(hint);
+}
+
+/* ---------------------------------------------------------- evidence list */
+function renderEvidence(container, answer) {
+  const byName = new Map();
+  for (const item of answer.evidence || []) {
+    for (const node of item.nodes || []) byName.set(node.name, node);
+  }
+  let html = "";
+  for (const item of answer.evidence || []) {
+    const pmid = item.document ? item.document.pmid : null;
+    const link = pmid
+      ? ` <a href="https://pubmed.ncbi.nlm.nih.gov/${esc(pmid)}/" target="_blank"
+           rel="noopener">PubMed</a>` : "";
+    let body;
+    if (item.nodes && item.nodes.length) {
+      const parts = [];
+      item.nodes.forEach((node, index) => {
+        if (index) {
+          const rel = item.edges && item.edges[index - 1] ? item.edges[index - 1].rel_type : "";
+          parts.push(`<span class="arrow"> &mdash;${esc(rel)}&rarr; </span>`);
+        }
+        parts.push(`<span class="ent" data-name="${esc(node.name)}">${esc(node.name)}</span>`);
+      });
+      body = parts.join("");
+    } else {
+      body = esc(item.text) + link;
+    }
+    html += `<div class="ev"><span class="ref ${esc(item.kind)}">[${esc(item.marker)}]</span>
+      <span>${body}${item.reason ? `<div class="why">${esc(item.reason)}</div>` : ""}</span></div>`;
+  }
+  container.innerHTML = html;
+  container.querySelectorAll(".ent").forEach((el) => {
+    el.onclick = () => {
+      const node = byName.get(el.dataset.name);
+      if (node) ask(questionFor(node));
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ render */
+function badge(label, state) { return `<span class="badge ${state}">${esc(label)}</span>`; }
+
+function render(answer) {
+  const audit = answer.audit || {};
+  const cite = audit.citation_validity ?? 1;
+  const ground = audit.grounded_fraction ?? 1;
+  const stray = (audit.unsupported_entities || []).length;
+  const graphCount = (answer.evidence || []).filter((e) => e.kind === "graph").length;
+
+  let html = `<div class="card"><div class="answer">${esc(answer.answer)}</div><div class="badges">`;
+  html += badge(answer.abstained ? "abstained" : "answered", answer.abstained ? "warn" : "ok");
+  html += badge(`intent: ${answer.intent}`, "");
+  html += badge(`citations valid ${Math.round(cite * 100)}%`, cite === 1 ? "ok" : "bad");
+  html += badge(`grounded ${Math.round(ground * 100)}%`, ground >= 0.8 ? "ok" : "warn");
+  if (stray) html += badge(`${stray} entity not in evidence`, "bad");
+  html += badge(`${answer.elapsed_ms} ms`, "");
+  html += badge(answer.generator, "");
+  html += `</div></div>`;
+
+  if (answer.evidence && answer.evidence.length) {
+    html += `<div class="card">
+      <div class="tabs">
+        <button id="tab-graph" class="on">Graph</button>
+        <button id="tab-list">Evidence (${answer.evidence.length})</button>
+      </div>
+      <div id="view-graph"><div class="graphwrap" id="gw"></div></div>
+      <div id="view-list" style="display:none"></div>
+    </div>`;
+  }
+  $("out").innerHTML = html;
+
+  if (!answer.evidence || !answer.evidence.length) return;
+  if (graphCount) renderGraph($("gw"), answer);
+  else $("gw").innerHTML = `<div class="hint">This answer came from the literature only.</div>`;
+  renderEvidence($("view-list"), answer);
+
+  $("tab-graph").onclick = () => {
+    $("view-graph").style.display = ""; $("view-list").style.display = "none";
+    $("tab-graph").classList.add("on"); $("tab-list").classList.remove("on");
+  };
+  $("tab-list").onclick = () => {
+    $("view-graph").style.display = "none"; $("view-list").style.display = "";
+    $("tab-list").classList.add("on"); $("tab-graph").classList.remove("on");
+  };
+}
+
+/* --------------------------------------------------------------------- ask */
+async function ask(question) {
+  $("q").value = question;
+  $("go").disabled = true;
+  $("out").innerHTML = `<div class="card"><span class="spin"></span>searching the graph...</div>`;
+  try {
+    const response = await fetch("/api/ask", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question })
+    });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    render(await response.json());
+  } catch (error) {
+    $("out").innerHTML = `<div class="card err">Request failed: ${esc(error.message)}</div>`;
+  } finally {
+    $("go").disabled = false;
+  }
+}
+
+$("form").onsubmit = (event) => {
+  event.preventDefault();
+  const question = $("q").value.trim();
+  if (question) ask(question);
+};
+</script>
+</body>
+</html>

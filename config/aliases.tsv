@@ -1,0 +1,21 @@
+# node_id	alias
+# A seed synonym table. Fuzzy matching cannot bridge a name and a symbol
+# ("cyclooxygenase 1" -> PTGS1), so those pairs have to be stated.
+# Extend this file, or generate it from HGNC / MeSH / UMLS for real use.
+Gene::5742	cyclooxygenase 1
+Gene::5742	COX-1
+Gene::5743	cyclooxygenase 2
+Gene::5743	COX-2
+Gene::7124	tumor necrosis factor alpha
+Gene::7124	TNF-alpha
+Gene::3569	interleukin 6
+Gene::1956	epidermal growth factor receptor
+Gene::7157	tumor protein p53
+Gene::367	androgen receptor
+Gene::2099	estrogen receptor alpha
+Compound::DB00945	aspirin
+Compound::DB00945	acetylsalicylic acid
+Compound::DB00316	paracetamol
+Compound::DB01050	ibuprofen
+Disease::DOID:1612	breast carcinoma
+Disease::DOID:9352	type 2 diabetes
