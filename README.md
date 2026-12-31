@@ -1,16 +1,12 @@
----
-title: Biomedical GraphRAG
-emoji: 🧬
-colorFrom: indigo
-colorTo: purple
-sdk: docker
-app_port: 7860
-pinned: false
-license: mit
-short_description: Cited answers over a biomedical knowledge graph
----
-
 # Biomedical GraphRAG
+
+[![CI](https://github.com/hajigul/biomedical-graphrag/actions/workflows/ci.yml/badge.svg)](https://github.com/hajigul/biomedical-graphrag/actions/workflows/ci.yml)
+[![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/downloads/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Lint: ruff](https://img.shields.io/badge/lint-ruff-261230?logo=ruff&logoColor=white)](https://github.com/astral-sh/ruff)
+[![Types: mypy](https://img.shields.io/badge/types-mypy-1F5082)](https://mypy-lang.org/)
+[![Tests](https://img.shields.io/badge/tests-69%20passing-success)](tests)
+[![Graph: Hetionet](https://img.shields.io/badge/graph-Hetionet%20v1.0-8A63D2)](https://het.io/)
 
 Ask a biomedical question in plain English and get an answer where **every claim
 carries a citation to a specific graph edge or a specific paper** — plus an audit
@@ -27,6 +23,13 @@ Valproic Acid -BINDS-> OGDH -PARTICIPATES_IN-> TCA Cycle [G1]
 intent=compounds_for_pathway  generator=extractive  4 ms
 citations valid 100%  grounded sentences 100%
 ```
+
+<p align="center">
+  <img src="docs/images/ui.png" alt="The web interface: a cited answer, audit badges, and the retrieved subgraph" width="100%">
+  <br>
+  <em>The same engine behind a web interface. Green is the resolved anchor entity;
+  the badges are the audit, computed after the answer is written.</em>
+</p>
 
 Questions like this normally mean cross-referencing several databases by hand,
 which is slow, hard to repeat and easy to get wrong. This service answers them
@@ -117,34 +120,32 @@ only slows the graph down. `biograph build-dataset --full` keeps everything.
 
 ## How it works
 
+```mermaid
+flowchart TD
+    Q["Question<br/>Which approved drugs target genes in the TCA Cycle?"]
+    P["Planner<br/>target kind → Compound<br/>anchor → Pathway::WP78<br/>out-of-vocabulary check"]
+    ABS["Abstain<br/>refuses rather than answering<br/>about the nearest fuzzy match"]
+    G["Graph traversal<br/>templated, bounded<br/>Compound → BINDS → Gene<br/>→ PARTICIPATES_IN → Pathway"]
+    D["Document retrieval<br/>vector · full text · entity mention<br/>fused by reciprocal rank"]
+    A["Answer + audit<br/>extractive, or a local LLM via Ollama<br/>every marker resolved · stray entities flagged"]
+    OUT["Cited answer<br/>+ audit scores"]
+
+    Q --> P
+    P -- "term absent from the graph" --> ABS
+    P -- "intent = compounds_for_pathway" --> G
+    P --> D
+    G -- "G1 G2 G3 …" --> A
+    D -- "P1 P2 P3 …" --> A
+    A --> OUT
+
+    style ABS fill:#3d2a12,stroke:#d29922,color:#e6edf3
+    style A fill:#12301c,stroke:#3fb950,color:#e6edf3
+    style OUT fill:#0d2818,stroke:#3fb950,color:#e6edf3
 ```
-  question
-     |
-     v
-  +--------------------------------------------------+
-  | PLANNER                                           |
-  |  target kind   "drugs"  -> Compound               |
-  |  anchor        "TCA Cycle" -> Pathway::WP78       |
-  |  out-of-vocabulary check -> abstain if unknown    |
-  +--------------------------------------------------+
-     |  intent = compounds_for_pathway
-     v
-  +------------------------+   +----------------------------+
-  | GRAPH TRAVERSAL        |   | DOCUMENT RETRIEVAL         |
-  | templated, bounded     |   |  vector    (embeddings)    |
-  | Compound -BINDS->      |   |  full text (Lucene/tokens) |
-  | Gene -PARTICIPATES_IN->|   |  mention   (entity links)  |
-  | Pathway                |   |      |                     |
-  +------------------------+   |      v  reciprocal rank    |
-     |  [G1] [G2] ...          |         fusion   [P1] [P2] |
-     |                         +----------------------------+
-     v                                  |
-  +--------------------------------------------------+
-  | ANSWER + AUDIT                                    |
-  |  extractive (no model) or local LLM via Ollama    |
-  |  every marker checked, stray entities flagged     |
-  +--------------------------------------------------+
-```
+
+The two retrieval channels run independently and are fused, so an answer can be
+supported by the graph, by the literature, or by both — and the audit can tell
+you which.
 
 ### Why templated traversal rather than text-to-Cypher
 

@@ -120,7 +120,7 @@ def main() -> None:
               "ok" if audit.citation_validity == 1 else "bad"),
         badge(f"grounded {audit.grounded_fraction:.0%}",
               "ok" if audit.grounded_fraction >= 0.8 else "warn"),
-        badge(f"{answer.elapsed_ms} ms"),
+        badge("&lt;1 ms" if answer.elapsed_ms < 1 else f"{answer.elapsed_ms} ms"),
     ]
     if audit.unsupported_entities:
         badges.append(badge(f"{len(audit.unsupported_entities)} entity not in evidence",

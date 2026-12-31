@@ -426,7 +426,7 @@ function render(answer) {
   html += badge(`citations valid ${Math.round(cite * 100)}%`, cite === 1 ? "ok" : "bad");
   html += badge(`grounded ${Math.round(ground * 100)}%`, ground >= 0.8 ? "ok" : "warn");
   if (stray) html += badge(`${stray} entity not in evidence`, "bad");
-  html += badge(`${answer.elapsed_ms} ms`, "");
+  html += badge(answer.elapsed_ms < 1 ? "<1 ms" : `${answer.elapsed_ms} ms`, "");
   html += badge(answer.generator, "");
   html += `</div></div>`;
 
