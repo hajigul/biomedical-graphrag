@@ -217,13 +217,25 @@ class AnswerBuilder:
                              f"({top.reason}).")
 
         if paper_items:
-            citations = " ".join(item.citation for item in paper_items[:3])
-            count = len(paper_items)
-            noun = "abstract mentions" if count == 1 else "abstracts mention"
-            lines.append(
-                f"{count} indexed {noun} these entities, "
-                f"the closest being {citations}."
-            )
+            # Only the mention channel establishes that an abstract names these
+            # entities. Vector and full-text hits are lexical or embedding
+            # neighbours, so claiming they "mention" the entities would be an
+            # unsupported claim - precisely what this system exists to avoid.
+            naming = [item for item in paper_items if "mention" in item.channels]
+            if naming:
+                count = len(naming)
+                noun = "abstract mentions" if count == 1 else "abstracts mention"
+                citations = " ".join(item.citation for item in naming[:3])
+                lines.append(
+                    f"{count} indexed {noun} these entities, "
+                    f"the closest being {citations}."
+                )
+            else:
+                citations = " ".join(item.citation for item in paper_items[:3])
+                lines.append(
+                    f"No indexed abstract names these entities; {citations} are "
+                    f"the nearest by text similarity and may not be relevant."
+                )
 
         for note in result.notes:
             lines.append(f"Note: {note}")

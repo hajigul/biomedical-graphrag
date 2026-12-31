@@ -51,6 +51,7 @@ class EvidenceItem(BaseModel):
     kind: EvidenceKind
     text: str  # human-readable rendering, e.g. "aspirin BINDS PTGS1"
     reason: str = ""  # why this was retrieved, e.g. "binds 3 genes in this pathway"
+    channels: list[str] = Field(default_factory=list)  # which retrievers found it
     answer_entity: str = ""  # the node on the path the question actually asked for
     score: float = 0.0
     node_ids: list[str] = Field(default_factory=list)
@@ -92,7 +93,8 @@ class CitationAudit(BaseModel):
     sentences_with_citation: int = 0
     unsupported_entities: list[str] = Field(default_factory=list)
 
-    # pydantic documents this suppression for computed fields.
+    # mypy cannot model a decorator on top of @property; pydantic documents
+    # this suppression for computed fields.
     @computed_field  # type: ignore[prop-decorator]  # serialised for the API and UI
     @property
     def citation_validity(self) -> float:

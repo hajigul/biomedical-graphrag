@@ -157,6 +157,7 @@ class HybridRetriever:
                 kind="literature",
                 text=f"{document.title} ({document.journal} {document.year}, "
                      f"PMID {document.pmid}) [{'+'.join(sources)}]",
+                channels=list(sources),
                 score=score,
                 node_ids=list(document.mentions),
                 document=document,
