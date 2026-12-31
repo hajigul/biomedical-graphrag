@@ -60,7 +60,7 @@ class EvidenceItem(BaseModel):
     document: Document | None = None
     path: list[str] = Field(default_factory=list)  # node ids along a multi-hop path
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def citation(self) -> str:
         return f"[{self.marker}]"
@@ -92,14 +92,15 @@ class CitationAudit(BaseModel):
     sentences_with_citation: int = 0
     unsupported_entities: list[str] = Field(default_factory=list)
 
-    @computed_field  # serialised, so the API and the web UI can show it
+    # pydantic documents this suppression for computed fields.
+    @computed_field  # type: ignore[prop-decorator]  # serialised for the API and UI
     @property
     def citation_validity(self) -> float:
         if not self.markers_used:
             return 1.0
         return len(self.markers_valid) / len(self.markers_used)
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]
     @property
     def grounded_fraction(self) -> float:
         if self.sentences_total == 0:

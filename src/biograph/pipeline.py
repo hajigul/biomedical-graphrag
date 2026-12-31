@@ -80,10 +80,10 @@ def build_store(settings: Settings, nodes: dict[str, Node],
     if settings.store == "neo4j":
         from biograph.graph.neo4j_store import Neo4jStore
 
-        store = Neo4jStore.from_settings(settings)
-        store.verify()
+        neo4j_store = Neo4jStore.from_settings(settings)
+        neo4j_store.verify()
         log.info("connected to Neo4j at %s", settings.neo4j_uri)
-        return store
+        return neo4j_store
 
     store = MemoryStore()
     store.upsert_nodes(list(nodes.values()))

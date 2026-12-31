@@ -87,10 +87,10 @@ def parse_pubmed_xml(xml_text: str) -> list[Document]:
         pmid_el = article.find(".//PMID")
         if pmid_el is None or not (pmid_el.text or "").strip():
             continue
-        pmid = pmid_el.text.strip()
+        pmid = (pmid_el.text or "").strip()
 
-        title = "".join(article.find(".//ArticleTitle").itertext()).strip() \
-            if article.find(".//ArticleTitle") is not None else ""
+        title_el = article.find(".//ArticleTitle")
+        title = "".join(title_el.itertext()).strip() if title_el is not None else ""
 
         parts: list[str] = []
         for chunk in article.iter("AbstractText"):
