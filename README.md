@@ -64,6 +64,10 @@ flags any drug, gene, pathway or disease the answer named that was *not* in the
 evidence. The score is returned by the API and shown in the UI, so a bad answer
 looks bad instead of looking confident.
 
+<p align="center">
+  <img src="docs/figures/fig3_audit.png" alt="How the audit works: markers in the answer resolve to a graph edge and a PubMed abstract, and three checks run over the result" width="100%">
+</p>
+
 **2. It refuses questions it cannot ground.**
 Fuzzy matching will always find *something*: "the Flobbernaut Signalling
 pathway" shares the word *signalling* with hundreds of real pathways. The
@@ -223,10 +227,16 @@ from HGNC, MeSH or UMLS.
 make eval            # writes reports/eval.json
 ```
 
+<p align="center">
+  <img src="docs/figures/fig2_evaluation.png" alt="Evaluation over 120 generated questions: citation validity 1.00, correct abstention 1.00, intent routing 0.99, entity linking 0.97, precision@25 0.89, recall@25 0.74" width="100%">
+</p>
+
 Gold answers are computed from the raw edge lists by set logic that is
 **independent of the store's traversal code**, so a bug in a Cypher query shows
 up as a failure rather than being confirmed. Questions are generated from the
 graph in several phrasings per entity, plus deliberately unanswerable ones.
+
+Every figure above is regenerated from these numbers by `python docs/figures/make_figures.py`.
 
 Results, 120 questions, memory store, hashing embedder, extractive generator:
 
