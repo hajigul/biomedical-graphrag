@@ -8,6 +8,10 @@
 [![Tests](https://img.shields.io/badge/tests-69%20passing-success)](tests)
 [![Graph: Hetionet](https://img.shields.io/badge/graph-Hetionet%20v1.0-8A63D2)](https://het.io/)
 
+<p align="center">
+  <img src="docs/figures/fig4_social_card.png" alt="Biomedical GraphRAG: answers that cite their evidence, and refuse when they cannot" width="100%">
+</p>
+
 Ask a biomedical question in plain English and get an answer where **every claim
 carries a citation to a specific graph edge or a specific paper** — plus an audit
 that tells you when the answer strayed from its evidence.
@@ -15,21 +19,18 @@ that tells you when the answer strayed from its evidence.
 ```
 $ biograph ask "Which approved drugs target genes in the TCA Cycle pathway?"
 
-The knowledge graph records 7 compounds that bind a gene in TCA Cycle. They are:
-Valproic Acid [G1], Fomepizole [G2], ... The strongest link is
-Valproic Acid -BINDS-> OGDH -PARTICIPATES_IN-> TCA Cycle [G1]
-(binds 1 gene(s) in this pathway).
+The knowledge graph records 1 compound that binds a gene in TCA Cycle: Valproic
+Acid [G1]. The strongest link is Valproic Acid -BINDS-> OGDH -PARTICIPATES_IN->
+TCA Cycle [G1] (binds 1 gene(s) in this pathway). Note: Hetionet does not record
+regulatory approval, so 'approved' is read as 'has a recorded treats or
+palliates indication'.
 
-intent=compounds_for_pathway  generator=extractive  4 ms
-citations valid 100%  grounded sentences 100%
+intent=compounds_for_pathway generator=extractive 1 ms
+citations valid 100% | grounded sentences 100%
+
+ ref  | kind  | detail
+ [G1] | graph | Valproic Acid -BINDS-> OGDH -PARTICIPATES_IN-> TCA Cycle
 ```
-
-<p align="center">
-  <img src="docs/images/ui.png" alt="The web interface: a cited answer, audit badges, and the retrieved subgraph" width="100%">
-  <br>
-  <em>The same engine behind a web interface. Green is the resolved anchor entity;
-  the badges are the audit, computed after the answer is written.</em>
-</p>
 
 Questions like this normally mean cross-referencing several databases by hand,
 which is slow, hard to repeat and easy to get wrong. This service answers them
@@ -39,6 +40,7 @@ from one graph, in milliseconds, and shows its working.
 
 ## Contents
 
+- [See it work](#see-it-work)
 - [What makes this different](#what-makes-this-different)
 - [Quickstart](#quickstart)
 - [How it works](#how-it-works)
@@ -49,6 +51,35 @@ from one graph, in milliseconds, and shows its working.
 - [Development](#development)
 - [Limitations](#limitations)
 - [Data, licensing and citation](#data-licensing-and-citation)
+
+---
+
+## See it work
+
+The same engine drives a web interface. Here is one interaction, in two steps.
+
+**1. Ask a question that carries a constraint.**
+
+<p align="center">
+  <img src="docs/images/walkthrough-1-constrained.png" alt="The answer names one compound, Valproic Acid, and adds a note explaining that Hetionet records no regulatory approval" width="100%">
+</p>
+
+The word *approved* has no direct counterpart in Hetionet, so the planner
+substitutes the closest thing the graph does record — a compound with a `TREATS`
+or `PALLIATES` indication — narrows four candidates to one, and then **states
+the substitution it made** rather than leaving you to guess. Three nodes, two
+edges: a single path, every element of it citable.
+
+**2. Click a node to widen the question.**
+
+<p align="center">
+  <img src="docs/images/walkthrough-2-expanded.png" alt="After clicking the TCA Cycle node, all four compounds that bind a gene in the pathway appear, nine nodes and eight edges" width="100%">
+</p>
+
+Clicking **TCA Cycle** asks a fresh question about that node, without the
+approval filter, and all four compounds appear — each through the gene it binds.
+Green is the resolved anchor; the badges are the audit, computed after the
+answer was written, not asserted by it.
 
 ---
 
